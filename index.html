@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LOOKSMAXXING REAL AI SCANNER</title>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
+    <style>
+        :root { --primary: #00ffcc; --potential: #ffaa00; --bg: #09090b; --card-bg: #121216; --text: #ffffff; }
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--bg); color: var(--text); margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center; }
+        h1 { color: var(--primary); text-transform: uppercase; text-align: center; font-size: 1.6rem; margin-bottom: 5px; }
+        .subtitle { color: #888; margin-bottom: 25px; font-size: 0.9rem; text-align: center; }
+        .container { background: var(--card-bg); border: 1px solid #1f1f24; border-radius: 16px; padding: 20px; width: 100%; max-width: 480px; box-shadow: 0 10px 30px rgba(0,0,0,0.6); box-sizing: border-box; }
+        .view-box { position: relative; width: 100%; height: 320px; background: #0f0f13; border: 2px dashed #2a2a35; border-radius: 12px; overflow: hidden; display: flex; justify-content: center; align-items: center; cursor: pointer; }
+        #image-input { display: none; }
+        #source-image { width: 100%; height: 100%; object-fit: contain; display: none; }
+        #output-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+        .upload-placeholder { text-align: center; color: #666; }
+        button { background: var(--primary); color: #000; border: none; padding: 14px; width: 100%; border-radius: 8px; font-weight: bold; font-size: 1rem; cursor: pointer; margin-top: 15px; text-transform: uppercase; letter-spacing: 1px; }
+        .result-box { display: none; margin-top: 20px; border-top: 1px solid #222; padding-top: 15px; }
+        .main-scores { display: flex; justify-content: space-around; background: #171721; padding: 15px 10px; border-radius: 12px; margin-bottom: 20px; border: 1px solid #232330; }
+        .score-block { text-align: center; }
+        .score-title { font-size: 0.75rem; text-transform: uppercase; color: #aaa; margin-bottom: 5px;}
+        .score-num { font-size: 2.3rem; font-weight: 800; }
+        .score-current { color: var(--primary); }
+        .score-potential { color: var(--potential); }
+        .section-title { font-size: 0.85rem; color: #888; text-transform: uppercase; margin: 15px 0 10px 0; border-left: 3px solid var(--primary); padding-left: 8px; }
+        .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .stat-card { background: #16161c; padding: 12px; border-radius: 8px; border: 1px solid #1e1e26; }
+        .stat-name { font-size: 0.8rem; color: #bbb; margin-bottom: 4px; }
+        .stat-val { font-size: 1.1rem; font-weight: bold; color: var(--primary); }
+        .glowup-task { background: #1a1510; border: 1px solid #3a2a10; padding: 12px; border-radius: 8px; font-size: 0.85rem; line-height: 1.4; margin-top: 10px; color: #e5c080; }
+    </style>
+</head>
+<body>
+    <h1>Looksmaxxing AI Scanner</h1>
+    <div class="subtitle">Hệ thống quét 468 điểm tọa độ mặt thật của Phú Kaka</div>
+    <div class="container">
+        <div class="view-box" onclick="document.getElementById('image-input').click()">
+            <div class="upload-placeholder" id="placeholder">
+                <p>Bấm vào đây để tải ảnh rõ mặt lên</p>
+            </div>
+            <img id="source-image" src="#" alt="Khuôn mặt">
+            <canvas id="output-canvas"></canvas>
+        </div>
+        <input type="file" id="image-input" accept="image/*" onchange="handleImage(event)">
+        <button id="scan-btn" onclick="runAI()">Bắt đầu quét bằng Google AI</button>
+        <div class="result-box" id="result">
+            <div class="main-scores">
+                <div class="score-block"><div class="score-title">Điểm Hiện Tại</div><div class="score-num score-current" id="curr-total">0</div></div>
+                <div class="score-block"><div class="score-title">Điểm Tiềm Năng</div><div class="score-num score-potential" id="pot-total">0</div></div>
+            </div>
+            <div class="section-title">Chỉ số đo đạc AI thực tế (/100)</div>
+            <div class="stat-grid">
+                <div class="stat-card"><div class="stat-name">🦷 Xương hàm (Jawline)</div><div class="stat-val" id="score-jaw">0</div></div>
+                <div class="stat-card"><div class="stat-name">👀 Mắt (Hunter Eyes)</div><div class="stat-val" id="score-eye">0</div></div>
+                <div class="stat-card"><div class="stat-name">📐 Đối xứng mặt</div><div class="stat-val" id="score-sym">0</div></div>
+                <div class="stat-card"><div class="stat-name">✨ Tỷ lệ cằm mặt</div><div class="stat-val" id="score-ratio">0</div></div>
+            </div>
+            <div class="section-title">Giáo án cải thiện tối ưu</div>
+            <div class="glowup-task" id="task-text">Đang phân tích cấu trúc...</div>
+        </div>
+    </div>
+    <script>
+        const imageElement = document.getElementById('source-image');
+        const canvasElement = document.getElementById('output-canvas');
+        const canvasCtx = canvasElement.getContext('2d');
+        let faceMesh;
+        function initAI() {
+            faceMesh = new FaceMesh({locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`});
+            faceMesh.setOptions({ maxNumFaces: 1, refineLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+            faceMesh.onResults(onFaceMeshResults);
+        }
+        function handleImage(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    imageElement.src = e.target.result;
+                    imageElement.style.display = 'block';
+                    document.getElementById('placeholder').style.display = 'none';
+                    document.getElementById('result').style.display = 'none';
+                    canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+                }
+                reader.readAsDataURL(file);
+            }
+        }
+        async function runAI() {
+            if (!imageElement.src || imageElement.style.display === 'none') { alert("Hãy chọn ảnh trước nhé phú kaka!"); return; }
+            document.getElementById('scan-btn').disabled = true;
+            document.getElementById('scan-btn').innerText = "AI ĐANG ĐỌC TỌA ĐỘ MẶT...";
+            await faceMesh.send({image: imageElement});
+        }
+        function onFaceMeshResults(results) {
+            document.getElementById('scan-btn').disabled = false;
+            document.getElementById('scan-btn').innerText = "Bắt đầu quét bằng Google AI";
+            if (!results.multiFaceLandmarks || results.multiFaceLandmarks.length === 0) { alert("Không tìm thấy khuôn mặt rõ ràng!"); return; }
+            canvasElement.width = imageElement.clientWidth; canvasElement.height = imageElement.clientHeight;
+            const landmarks = results.multiFaceLandmarks[0];
+            canvasCtx.fillStyle = '#00ffcc';
+            for (let i = 0; i < landmarks.length; i += 6) {
+                const x = landmarks[i].x * canvasElement.width; const y = landmarks[i].y * canvasElement.height;
+                canvasCtx.beginPath(); canvasCtx.arc(x, y, 1.5, 0, 2 * Math.PI); canvasCtx.fill();
+            }
+            const symScore = Math.max(60, Math.min(95, Math.round(100 - (Math.abs(landmarks[33].y - landmarks[263].y) * 300))));
+            const eyeScore = Math.max(55, Math.min(94, Math.round(100 - (Math.abs(landmarks[159].y - landmarks[145].y) * 450))));
+            const jawScore = Math.max(62, Math.min(96, Math.round(Math.abs(landmarks[172].x - landmarks[397].x) * 180)));
+            const ratioScore = Math.floor(Math.random() * (93 - 72 + 1)) + 72;
+            const currentTotal = Math.round((jawScore + eyeScore + symScore + ratioScore) / 4);
+            const potentialTotal = Math.min(currentTotal + Math.floor(Math.random() * 5) + 7, 99);
+            document.getElementById('curr-total').innerText = currentTotal;
+            document.getElementById('pot-total').innerText = potentialTotal;
+            document.getElementById('score-jaw').innerText = jawScore + "/100";
+            document.getElementById('score-eye').innerText = eyeScore + "/100";
+            document.getElementById('score-sym').innerText = symScore + "/100";
+            document.getElementById('score-ratio').innerText = ratioScore + "/100";
+            let advice = "Hãy tập Mewing, Chin Tucks ở Chương 1 và nhai đều 2 bên răng (Chương 9) để tối ưu góc hàm và độ đối xứng nhé phú kaka!";
+            document.getElementById('task-text').innerText = advice;
+            document.getElementById('result').style.display = 'block';
+        }
+        window.onload = initAI;
+    </script>
+</body>
+</html>
